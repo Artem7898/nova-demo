@@ -1134,3 +1134,126 @@ msgstr "Loading…"
 #: templates/schemas.html:1
 msgid "Для Product и Category используется явная схема NovaConfig. Для остальных моделей — generate_pydantic_schema(). Служебные поля Django могут быть исключены из публичного контракта."
 msgstr "Product and Category use an explicit NovaConfig schema. Other models use generate_pydantic_schema(). Internal Django fields may be excluded from the public contract."
+
+msgid "Запустить тесты (pytest)"
+msgstr "Run tests (pytest)"
+
+msgid "Тесты Django Nova"
+msgstr "Django Nova tests"
+
+msgid "Тесты пакета на SQLite без внешних сервисов."
+msgstr "Package tests on SQLite without external services."
+
+msgid "Тесты с ошибками"
+msgstr "Failed tests"
+
+msgid "Вывод pytest"
+msgstr "pytest output"
+
+msgid "Вывод сокращён из-за ограничения размера."
+msgstr "Output truncated at the size limit."
+
+msgid "Запустить снова"
+msgstr "Run again"
+
+msgid "Частичное сохранение"
+msgstr "Partial saves"
+
+msgid "Изменим только цену. Некорректное название в базе должно заблокировать запись."
+msgstr "Change just the price. An invalid name in the database should block the write."
+
+msgid "TypedField и CHECK"
+msgstr "TypedField and CHECK"
+
+msgid "Преобразуем строку в число и проверим ограничение PositiveIntegerField без изменения таблиц."
+msgstr "Convert a string to a number and inspect the PositiveIntegerField constraint without altering tables."
+
+msgid "Автоматический план .auto()"
+msgstr "Automatic planning with .auto()"
+
+msgid "Проверим выбор полей и загрузку товара с категорией одним запросом."
+msgstr "Check field selection and load a product and its category in one query."
+
+msgid "Выбор БД и AsyncNovaManager"
+msgstr "Database routing and AsyncNovaManager"
+
+msgid "Проверим маршрут записи объекта с реплики и чтение из основной БД без подключения к реплике."
+msgstr "Check write routing for an object from a replica and read from the primary without connecting to a replica."
+
+msgid "Безопасный кэш"
+msgstr "Safe caching"
+
+msgid "Проверим формат Redis и Memcached и очистку одного пространства ключей на локальном хранилище."
+msgstr "Check the Redis and Memcached wire format and clear a single namespace in a local store."
+
+msgid "Лимиты и срок хранения задач"
+msgstr "Task limits and retention"
+
+msgid "Заполним очередь, проверим отказ при перегрузке и дождёмся удаления результата по TTL."
+msgstr "Fill the queue, check that it rejects excess work and wait for the result to expire."
+
+msgid "Не удалось завершить сценарий. Проверьте настройки и состояние сервисов."
+msgstr "The scenario could not finish. Check the configuration and service status."
+
+msgid "Новая цена сохранена"
+msgstr "The new price was saved"
+
+msgid "Nova проверила название из базы при изменении цены"
+msgstr "Nova validated the stored name during the price update"
+
+msgid "Отклонённая запись не изменила цену"
+msgstr "The rejected write left the price unchanged"
+
+msgid "Строка преобразована в целое число"
+msgstr "The string was converted to an integer"
+
+msgid "Ноль допустим"
+msgstr "Zero is valid"
+
+msgid "Отрицательное число отклонено"
+msgstr "The negative number was rejected"
+
+msgid "Сформировано ограничение CHECK для столбца"
+msgstr "A CHECK constraint was generated for the column"
+
+msgid "План откладывает чтение даты, которой нет в схеме товара"
+msgstr "The plan defers the date field omitted from the product schema"
+
+msgid "Явно запрошенная дата и связанная категория доступны"
+msgstr "The explicitly selected date and related category are available"
+
+msgid "Товар и категория загружены одним SQL-запросом"
+msgstr "One SQL query loaded the product and category"
+
+msgid "Запись объекта с реплики направлена в основную БД"
+msgstr "Writes for the replica object go to the primary database"
+
+msgid "Асинхронный менеджер прочитал товар из выбранной БД"
+msgstr "The async manager read the product from the selected database"
+
+msgid "Оба бэкенда сохранили Decimal без потери точности"
+msgstr "Both backends preserved the exact decimal value"
+
+msgid "Все три записи читаются через SafeSerializer"
+msgstr "SafeSerializer decoded all three entries"
+
+msgid "Очистка одного пространства сохранила цену в соседнем"
+msgstr "Clearing one namespace preserved the price in the other"
+
+msgid "Вторая задача отклонена при заполненной очереди"
+msgstr "The full queue rejected the second task"
+
+msgid "Первая задача выполнилась успешно"
+msgstr "The first task completed successfully"
+
+msgid "По истечении TTL результат больше недоступен"
+msgstr "The result is unavailable after its TTL expired"
+
+msgid "Операция не прошла проверку данных."
+msgstr "The operation failed validation."
+
+msgid "Реестр разделяет схемы со связями и без них"
+msgstr "The registry keeps scalar and relation schemas separate"
+
+msgid "Имена SQL заключены в кавычки в обоих направлениях"
+msgstr "SQL identifiers are quoted in both directions"

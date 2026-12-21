@@ -75,6 +75,8 @@ def check(base_url: str, *, require_services: bool = False) -> None:
     status, _, body = request("/api/products/")
     assert status == 200 and json.loads(body)["count"] == 8
     assert request("/", host="untrusted.example")[0] == 400
+    assert b'id="run-pytest"' not in html
+    assert request("/lab/api/pytest/", "POST", {}, json_body=True)[0] == 403
     print("OK readiness, HTTPS, static CSS, secure cookies, RU/EN, catalog and host validation")
     if require_services:
         status, _, body = request("/lab/api/health/")
@@ -87,7 +89,7 @@ def check(base_url: str, *, require_services: bool = False) -> None:
         )
         assert catalog, "Missing scenario catalog"
         scenarios = json.loads(catalog[1])
-        assert len(scenarios) == 19
+        assert len(scenarios) == 25
         for scenario in scenarios:
             status, _, body = request(
                 f"/lab/api/run/{scenario['id']}/", "POST", scenario["payload"], json_body=True

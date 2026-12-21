@@ -17,12 +17,13 @@ from nova.validation.pydantic_bridge import generate_pydantic_schema
 from .lab.registry import SCENARIO_MAP, SCENARIOS
 from .lab.runner import adapters_installed, run_scenario
 from .models import Category, Product, Report, Tag
+from .pytest_views import pytest_enabled
 from .workspaces import get_workspace
 
 
 def runtime_context(request):
     return {
-        "nova_version": importlib.metadata.version("django-nova"),
+        "pytest_enabled": pytest_enabled(),
         "django_version": importlib.metadata.version("django"),
         "database_vendor": connection.vendor,
         "scenario_count": len(SCENARIOS),
@@ -151,7 +152,6 @@ def health(request):
             services["memcached"]["status"] = "unavailable"
     return JsonResponse(
         {
-            "version": importlib.metadata.version("django-nova"),
             "services": services,
             "adapters": adapters_installed(),
             "runs_enabled": settings.NOVA_DEMO_ALLOW_RUNS,

@@ -5,7 +5,7 @@ from django.views.decorators.cache import never_cache
 from django.views.i18n import JavaScriptCatalog
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from catalog import front
+from catalog import front, pytest_views
 from catalog.media import uploaded_image
 from config.health import readiness
 
@@ -23,6 +23,8 @@ urlpatterns = [
     path("schemas/", front.schemas, name="schemas"),
     path("integrations/", front.integrations, name="integrations"),
     path("lab/api/health/", front.health, name="health"),
+    path("lab/api/pytest/", pytest_views.start, name="pytest-start"),
+    path("lab/api/pytest/<uuid:run_id>/", pytest_views.status, name="pytest-status"),
     path("lab/api/run/<slug:scenario_id>/", front.run_lab, name="run-lab"),
     path("lab/api/schema/<slug:model>/", front.schema_data, name="schema-data"),
     path("cache/stats/", front.cache_stats, name="cache-stats"),

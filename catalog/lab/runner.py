@@ -22,7 +22,14 @@ from nova.query.planner import apply_plan, build_query_plan
 from catalog.models import Category, Product, ProductReadPlan, Tag
 from catalog.tasks import execute_report
 
+from .model_checks import partial_save, typed_fields
+from .query_checks import auto_plan, routing
 from .registry import SCENARIO_MAP
+from .runtime_checks import safe_cache, task_limits
+
+
+class InvalidInput(ValueError):
+    """Only lab-authored input errors are suitable for display."""
 
 
 class Unavailable(Exception):
@@ -107,7 +114,7 @@ def validation(obs, payload):
         name = payload.get("name", "Studio Headphones")
         price = payload.get("price", "129.00")
         if not isinstance(name, str) or not isinstance(price, (str, int, float)):
-            raise ValueError(gettext("name должен быть строкой, price — строкой или числом."))
+            raise InvalidInput(gettext("name должен быть строкой, price — строкой или числом."))
         product = Product(category=category, name=name, price=price)
         try:
             obs.measure("NovaModel.save()", product.save)
@@ -143,7 +150,22 @@ def serialization(obs, payload):
             gettext("Файл сериализован по имени, не по длине содержимого"),
         )
         obs.check(product.pk is None, gettext("Сериализация не сохраняет модель"))
-        from nova.validation.pydantic_bridge import model_to_pydantic, pydantic_to_model
+        from nova import SchemaRegistry
+        from nova.validation.pydantic_bridge import (
+            generate_pydantic_schema,
+            model_to_pydantic,
+            pydantic_to_model,
+        )
+
+        scalar = generate_pydantic_schema(Product)
+        related = generate_pydantic_schema(Product, include_relations=True)
+        obs.check(
+            SchemaRegistry.get(Product) is scalar
+            and SchemaRegistry.get(Product, include_relations=True) is related
+            and "category" not in scalar.model_fields
+            and "category" in related.model_fields,
+            gettext("Реестр разделяет схемы со связями и без них"),
+        )
 
         restored = cast(Category, pydantic_to_model(Category, model_to_pydantic(category)))
         obs.check(
@@ -154,13 +176,17 @@ def serialization(obs, payload):
             "file_bytes": 4096,
             "unsaved_m2m_access": "excluded by canonical schema",
             "roundtrip": restored.name,
+            "schema_variants": {
+                "scalar": list(scalar.model_fields),
+                "related": list(related.model_fields),
+            },
         }
 
 
 def planner(obs, payload):
     rows = payload.get("rows", 5)
     if isinstance(rows, bool) or not isinstance(rows, int) or not 1 <= rows <= 12:
-        raise ValueError(gettext("rows должен быть целым числом от 1 до 12"))
+        raise InvalidInput(gettext("rows должен быть целым числом от 1 до 12"))
     with dataset(rows) as (category, _):
         qs = Product.objects.filter(category=category).order_by("id")
 
@@ -448,13 +474,10 @@ def remote_cache(obs, payload, kind):
 
     token = f"demo:{uuid.uuid4().hex}"
     if kind == "redis":
-        import redis
         from nova.cache.backends.redis import RedisCacheBackend
+        from nova.redis.client import client_from_url
 
-        client = redis.Redis.from_url(
-            require_service(kind), socket_timeout=1, socket_connect_timeout=1
-        )
-        client.ping()
+        client = client_from_url(require_service(kind))
         backend = RedisCacheBackend(client=client, key_prefix=token)
     else:
         from nova.cache.backends.memcached import MemcachedCacheBackend
@@ -463,9 +486,13 @@ def remote_cache(obs, payload, kind):
         host, port = require_service(kind).rsplit(":", 1)
         client = Client((host, int(port)), connect_timeout=1, timeout=1, default_noreply=False)
         client.version()
-        backend = MemcachedCacheBackend(client=client)
+        backend = MemcachedCacheBackend(client=client, namespace="nova-demo")
     key = token + ":value"
     try:
+        if kind == "redis":
+            from nova.redis import check_redis_health
+
+            obs.check(check_redis_health(client).is_healthy, "Redis PING")
         value = {"nested": [1, 2]}
         obs.measure(gettext("Запись с TTL"), lambda: backend.set(key, value, ttl=30))
         value["nested"].append(3)
@@ -504,18 +531,20 @@ def redis_tools(obs, payload):
 
     async def run():
         from nova.core.exceptions import NovaRateLimitError
+        from nova.redis import check_async_redis_health
+        from nova.redis.client import client_from_url
         from nova.redis.locks import AsyncDistributedLock
         from nova.redis.pubsub import AsyncNovaPubSub
         from nova.redis.rate_limiter import async_check_rate_limit
-        from redis.asyncio import Redis
 
-        client = Redis.from_url(url, socket_timeout=2, socket_connect_timeout=1)
+        client = client_from_url(url, asynchronous=True)
         token = f"demo:{uuid.uuid4().hex}"
         a = AsyncDistributedLock(token, timeout=5, blocking_timeout=0, client=client)
         b = AsyncDistributedLock(token, timeout=5, blocking_timeout=0, client=client)
         stream = None
         pending = None
         try:
+            obs.check((await check_async_redis_health(client)).is_healthy, "Async Redis PING")
             first = await a.acquire()
             blocked = not await b.acquire()
             await a.release()
@@ -658,6 +687,12 @@ def migrations(obs, payload):
         else:
             replica_state.clear_replica_state()
     obs.check("CONCURRENTLY" in op.sql, gettext("Операция генерирует concurrent index SQL"))
+    obs.check(
+        isinstance(op.reverse_sql, str)
+        and '"catalog_product" ("name")' in op.sql
+        and '"demo_product_name_idx"' in op.reverse_sql,
+        gettext("Имена SQL заключены в кавычки в обоих направлениях"),
+    )
     obs.check(cleared, gettext("Запись сбрасывает выбор реплики"))
     return {
         "forward_sql": op.sql,
@@ -687,6 +722,12 @@ RUNNERS = {
     "fastapi": fastapi_demo,
     "graphql": graphql_demo,
     "migrations": migrations,
+    "partial_save": partial_save,
+    "typed_fields": typed_fields,
+    "auto_plan": auto_plan,
+    "routing": routing,
+    "safe_cache": safe_cache,
+    "task_limits": task_limits,
 }
 
 
@@ -700,8 +741,18 @@ def run_scenario(scenario_id, payload=None):
         output = RUNNERS[scenario_id](obs, payload or {})
     except Unavailable as exc:
         status, output = "skipped", {"message": str(exc)}
+    except InvalidInput as exc:
+        status, output = "failed", {"error_type": "ValueError", "message": str(exc)}
     except Exception as exc:
-        status, output = "failed", {"error_type": type(exc).__name__, "message": str(exc)}
+        status, output = (
+            "failed",
+            {
+                "error_type": type(exc).__name__,
+                "message": gettext(
+                    "Не удалось завершить сценарий. Проверьте настройки и состояние сервисов."
+                ),
+            },
+        )
     return {
         "id": scenario_id,
         "run_id": uuid.uuid4().hex[:12],

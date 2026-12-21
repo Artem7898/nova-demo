@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM, VirtualConsole} from 'jsdom';
 
-const rendered = spawnSync('uv', ['run', '--locked', 'python', 'tests/render_ui_fixtures.py'], {encoding:'utf8',maxBuffer:4*1024*1024});
+const rendered = spawnSync('uv', ['run', '--locked', 'python', 'tests/render_ui_fixtures.py'], {encoding:'utf8',maxBuffer:4*1024*1024,env:{...process.env,DEMO_ALLOW_TEST_RUN:'true'}});
 assert.equal(rendered.status,0,rendered.stderr);
 const fixtures = JSON.parse(rendered.stdout);
 const script = readFileSync('static/demo/app.js','utf8');
@@ -27,10 +27,10 @@ function boot(path, language='ru') {
   return {dom,w,d:w.document,errors,calls};
 }
 
-test('lab renders 19 scenarios, sends CSRF, and displays real validation and cache results',async()=>{
+test('lab renders 25 scenarios, sends CSRF, and displays real validation and cache results',async()=>{
   const {dom,d,errors,calls}=boot('/');
   try {
-    assert.equal(d.querySelectorAll('[data-scenario]').length,19);
+    assert.equal(d.querySelectorAll('[data-scenario]').length,25);
     d.querySelector('#run-scenario').click(); await tick();
     assert.equal(d.querySelector('#experiment-status').textContent,'Пройдено');
     assert.match(d.querySelector('#result-panel').textContent,/ACCEPTED/);
@@ -103,11 +103,13 @@ test('English lab uses translated filters, validation, results and current-locat
   const {dom,d,w,errors}=boot('/', 'en');
   try {
     assert.equal(d.documentElement.lang,'en');
+    assert.equal(d.querySelector('#run-pytest').textContent,'Run tests (pytest)');
+    assert.doesNotMatch(d.querySelector('#pytest-dialog').textContent,/[А-Яа-яЁё]/);
     assert.equal(d.querySelector('.language-switcher [value=en]').getAttribute('aria-pressed'),'true');
     assert.equal(d.querySelector('#run-scenario span').textContent,'Run scenario');
     d.querySelector('[data-group=performance]').click();
     assert.ok(d.querySelectorAll('[data-scenario]').length>0);
-    assert.ok(d.querySelectorAll('[data-scenario]').length<19);
+    assert.ok(d.querySelectorAll('[data-scenario]').length<25);
     d.querySelector('[data-scenario=cache]').click();
     d.querySelector('#run-scenario').click();await tick();
     assert.equal(d.querySelector('#experiment-status').textContent,'Passed');
@@ -149,4 +151,144 @@ test('English catalog, schema and service UI use the real Django JavaScript cata
       assert.deepEqual(errors,[]);
     }finally{dom.window.close();}
   }
+});
+
+function pytestResponse(data, status = 200) {
+  return {
+    status,
+    ok: status < 400,
+    headers: {get: () => 'application/json'},
+    json: async () => data
+  };
+}
+
+test('pytest polls one session job, renders text safely and supports copy and retry', async () => {
+  const {dom, d, w, errors} = boot('/');
+  try {
+    const dialog = d.querySelector('#pytest-dialog');
+    const start = d.querySelector('#run-pytest');
+    const again = d.querySelector('#pytest-again');
+    const close = d.querySelector('#pytest-close');
+    const copy = d.querySelector('#pytest-copy');
+    const requests = [];
+    const id = 'a747baa7-68f8-4ba5-b967-700e46ad61bd';
+    const output = 'Traceback\n<svg onload="alert(1)">';
+    const result = {
+      id, status:'failed', passed:7, failed:1, skipped:2, errors:3, duration:1.25, output,
+      failures:[{name:'test_example', reason:'<img src=x onerror=alert(1)>'}], truncated:true
+    };
+    const responses = [
+      pytestResponse({id, status:'running'}, 202),
+      pytestResponse({id, status:'running'}),
+      pytestResponse(result),
+      pytestResponse({id, status:'running'}, 202),
+      pytestResponse({id, status:'passed', passed:13, failed:0, skipped:0, errors:0, duration:2, output:'OK'})
+    ];
+    let copied;
+    w.navigator.clipboard = {writeText: async text => { copied = text; }};
+    // Advance one poll at a time so the loading and retry states can be checked independently.
+    const polls = [];
+    const timeout = w.setTimeout;
+    w.setTimeout = (callback, ms, ...args) => ms === 800 ? polls.push(callback) : timeout(callback, ms, ...args);
+    w.fetch = async (url, options) => {
+      requests.push({url, ...options});
+      return responses.shift();
+    };
+    assert.equal(start.getAttribute('aria-controls'),dialog.id);
+    start.click();
+    await tick();
+    assert.ok(dialog.open);
+    assert.equal(d.querySelector('#pytest-status').textContent,'Выполняется');
+    assert.ok(again.disabled && copy.disabled);
+    assert.equal(requests[0].method,'POST');
+    assert.ok(requests[0].headers['X-CSRFToken']);
+    assert.equal(requests[0].body,undefined);
+    again.click();
+    close.dispatchEvent(new w.KeyboardEvent('keydown', {bubbles:true, ctrlKey:true, key:'Enter'}));
+    close.click();
+    assert.ok(!dialog.open);
+    start.click();
+    assert.equal(requests.length,1);
+    polls.shift()();
+    await tick();
+    assert.equal(requests[1].url,'/lab/api/pytest/' + id + '/');
+    assert.ok(again.disabled);
+    close.click();
+    polls.shift()();
+    await tick();
+    start.click();
+    assert.equal(requests.length,3);
+    assert.equal(d.querySelector('#pytest-status').textContent,'Ошибка');
+    assert.deepEqual([...dialog.querySelectorAll('dd')].map(el => el.textContent), ['7','1','2','3']);
+    assert.match(d.querySelector('#pytest-duration').textContent,/1,25/);
+    assert.match(d.querySelector('#pytest-failures').textContent,/test_example\n<img/);
+    assert.equal(d.querySelector('#pytest-output').textContent,output);
+    assert.equal(dialog.querySelector('#pytest-failures img, #pytest-output svg'),null);
+    assert.equal(d.querySelector('#pytest-truncated').hidden,false);
+    copy.click();
+    await tick();
+    assert.equal(copied,output);
+    assert.equal(d.querySelector('#pytest-copy-status').textContent,'Скопировано');
+    again.click();
+    await tick();
+    assert.equal(requests[3].method,'POST');
+    assert.equal(d.querySelector('#pytest-copy-status').textContent,'');
+    assert.equal(d.querySelector('#pytest-problems').hidden,true);
+    polls.shift()();
+    await tick();
+    assert.equal(d.querySelector('#pytest-status').textContent,'Пройдено');
+    assert.equal(d.querySelector('#pytest-passed').textContent,'13');
+    assert.equal(d.querySelector('#pytest-truncated').hidden,true);
+    assert.deepEqual(errors,[]);
+  } finally {dom.window.close();}
+});
+
+test('pytest handles a concurrent run, rate limit and timeout without leaving a disabled dialog', async () => {
+  const {dom, d, w, errors} = boot('/');
+  try {
+    const again = d.querySelector('#pytest-again');
+    const output = d.querySelector('#pytest-output');
+    const replies = [
+      pytestResponse({detail:'busy'},409), pytestResponse({detail:'limit'},429),
+      pytestResponse({status:'timeout', duration:60, output:'Timeout'})
+    ];
+    w.fetch = async () => replies.shift();
+    d.querySelector('#run-pytest').click();
+    await tick();
+    assert.match(output.textContent,/уже запущены/);
+    again.click();
+    await tick();
+    assert.match(output.textContent,/через минуту/);
+    again.click();
+    await tick();
+    assert.equal(d.querySelector('#pytest-status').textContent,'Время ожидания истекло');
+    assert.equal(output.textContent,'Timeout');
+    assert.equal(again.disabled,false);
+    assert.deepEqual(errors,[]);
+  } finally {dom.window.close();}
+});
+
+test('export contains actual scenario results without the package version', async () => {
+  const {dom, d, w, errors} = boot('/');
+  try {
+    let download;
+    w.URL.createObjectURL = blob => { download = blob; return 'blob:demo'; };
+    w.HTMLAnchorElement.prototype.click = function () {
+      assert.equal(this.download,'nova-demo-results.json');
+    };
+    d.querySelector('#run-scenario').click();
+    await tick();
+    d.querySelector('#export-results').click();
+    const json = await new Promise((resolve, reject) => {
+      const reader = new w.FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(download);
+    });
+    const data = JSON.parse(json);
+    assert.deepEqual(Object.keys(data).sort(),['exported_at', 'results']);
+    assert.equal(data.results[0].status,'passed');
+    assert.doesNotMatch(json,/nova_version|(?:django[- ])?nova\s+v?\d+\.\d+\.\d+/i);
+    assert.deepEqual(errors,[]);
+  } finally {dom.window.close();}
 });

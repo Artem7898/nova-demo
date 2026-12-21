@@ -184,3 +184,18 @@ msgstr "New product"
 #: static/demo/app.js:111
 msgid "Удалить этот товар из вашей песочницы?"
 msgstr "Delete this product from your sandbox?"
+
+msgid "Время ожидания истекло"
+msgstr "Timed out"
+
+msgid "Не удалось получить результат тестов."
+msgstr "Could not retrieve test results."
+
+msgid "Запуск тестов запрещён."
+msgstr "Test runs are disabled."
+
+msgid "Тесты уже запущены. Попробуйте позже."
+msgstr "Tests are already running. Try again later."
+
+msgid "Слишком много запусков. Повторите через минуту."
+msgstr "Too many test runs. Try again in a minute."

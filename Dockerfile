@@ -8,8 +8,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --all-extras --no-dev --no-install-project && uv cache clean
+RUN uv sync --locked --all-extras --no-dev --group demo-tests --no-install-project && uv cache clean
 
+COPY tests/conftest.py tests/test_release_*.py ./tests/
 COPY catalog ./catalog
 COPY config ./config
 COPY locale ./locale
