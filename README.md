@@ -183,6 +183,13 @@ The public demo is hosted on a [Hostinger VPS](https://www.hostinger.com/):
 **[https://novademo.tech](https://novademo.tech)**.
 The `www` address is also available at **https://www.novademo.tech**.
 
+Production releases come only from the protected `main` branch. Merge changes
+through a pull request after the required checks pass. On the VPS, start with
+a clean checkout of `main` in `/opt/nova-demo`. Run `git fetch origin`, review
+the incoming commits, then run `git merge --ff-only origin/main`. Before building,
+verify that `git rev-parse HEAD` matches the approved commit on `origin/main`.
+Stop if the branch, working tree or commit differs from the expected release.
+
 The deployment uses Ubuntu, Docker Compose, PostgreSQL 16, Redis 7,
 Memcached 1.6, and Nginx with a Let's Encrypt certificate managed by Certbot.
 The application container publishes only `127.0.0.1:8000`; Nginx handles
