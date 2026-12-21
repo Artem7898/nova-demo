@@ -7,8 +7,25 @@ Live demo: **[https://novademo.tech](https://novademo.tech)** — hosted on a [H
 The lab contains 25 executable scenarios, a CRUD catalog, a schema inspector,
 connection statuses, a Swagger UI, and a closed Django Admin. Interface in Russian and English (RU / EN),
 adaptive grid, keyboard navigation, JSON editor, error presets,
-SQL counters and export of startup results. The catalog images are local SVG.
-Fonts are downloaded from Google Fonts; if there is no network, the system font is used.
+SQL query counts and a JSON export of the latest results. The catalog uses local SVG images.
+If Google Fonts is unavailable, the browser uses system fonts.
+
+## Try Django Nova
+
+1. Select **Compare SQL**. The lab loads five products with their categories and tags
+   twice, first with a regular Django queryset and then with a Nova query plan.
+   The two bars show the actual number of queries. The percentage appears when
+   the results match and the plan reduces the count. It measures query count, not elapsed time.
+2. Change `rows` to an integer from 1 to 12 and run the scenario again. The
+   comparison recalculates. **Compare SQL** always starts with five products.
+3. Open **Quick start** to copy an installation command or a standalone Python
+   example. Try the validation error preset, then compare a cache miss and a hit.
+   The examples open in the editor and wait for you to run them.
+
+Install the [package from PyPI](https://pypi.org/project/django-nova/) in your own
+virtual environment with `python -m pip install django-nova`. See the
+[Django Nova installation guide](https://github.com/Artem7898/django-nova/blob/main/docs/installation.md)
+to add it to a Django project.
 
 ## Quick Launch: SQLite
 
@@ -25,7 +42,7 @@ Open **http://127.0.0.1:8000/**. The first entry creates your sandbox:
 8 products and 3 categories. You don't need an account. Each browser session sees
 its own records; the administrative part remains accessible only to staff.
 
-Click "Run all checks". Without Redis/Memcached, three scripts will receive the status
+Click "Run all scenarios". Without Redis/Memcached, three scripts will receive the status
 "Skipped" with connection instructions. FastAPI and GraphQL are installed via
 `--all-extras`; without extras, their scripts are also explicitly skipped.
 
@@ -68,10 +85,12 @@ to the current page with the same URL parameters and saves the session sandbox.
 Product names and other user data are not translated.
 The browser language is taken into account before the first selection; the backup language is Russian.
 
-Changing the language reloads the page: blank forms and launch history,
-The information stored only in the memory of the current page is reset. The saved items
-remain in the database. Swagger and low-level messages from external libraries can
-remain in English.
+The lab keeps the latest response per scenario and its editable inputs in this tab's
+`sessionStorage`. Returning from the catalog or reloading restores these results.
+The original check messages stay in the language used for that run. Run the scenario
+again to get new messages in the current language. If storage is unavailable, results
+stay in memory for the current page. **Clear history** removes saved lab results
+without changing catalog records. Use sample data and keep private values out of the editor.
 
 The translations are in `locale/en/LC_MESSAGES/`. Ready-made `.mo` files are included in the archive —
 no installation is required to run gettext. After editing the `.po`

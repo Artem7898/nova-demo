@@ -1,0 +1,64 @@
+{% load i18n %}
+<section class="quick-start" id="quick-start" aria-labelledby="quick-title">
+  <header class="quick-header">
+    <h2 id="quick-title">{% translate 'Быстрый старт' %}</h2>
+    <div class="quick-links">
+      <a href="https://pypi.org/project/django-nova/" target="_blank" rel="noopener">PyPI <svg aria-hidden="true"><use href="#i-external"/></svg></a>
+      <a href="https://github.com/Artem7898/django-nova/blob/main/docs/installation.md" target="_blank" rel="noopener">{% translate 'Документация на GitHub' %} <svg aria-hidden="true"><use href="#i-external"/></svg></a>
+    </div>
+  </header>
+  <div class="quick-grid">
+    <div>
+      <h3>{% translate 'Установите Django Nova' %}</h3>
+      <p>{% translate 'В активном виртуальном окружении установите пакет из PyPI.' %}</p>
+      <div class="quick-command">
+        <code id="quick-install">python -m pip install django-nova</code>
+        <button type="button" class="quick-copy" data-copy-target="quick-install" aria-label="{% translate 'Скопировать команду установки' %}"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+      </div>
+      <p>{% translate 'В проекте Django добавьте «nova» в INSTALLED_APPS и оставьте «django.contrib.contenttypes» включённым.' %}</p>
+    </div>
+    <div>
+      <h3>{% translate 'Попробуйте в лаборатории' %}</h3>
+      <p>{% translate 'Выберите пример и проверьте входные данные перед запуском.' %}</p>
+      <div class="quick-examples">
+        <button type="button" data-example="planner" aria-controls="experiment"><svg aria-hidden="true"><use href="#i-db"/></svg>{% translate 'Сравнить число SQL-запросов' %}<svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button type="button" data-example="validation" aria-controls="experiment"><svg aria-hidden="true"><use href="#i-shield"/></svg>{% translate 'Проверить цену товара' %}<svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        <button type="button" data-example="cache" aria-controls="experiment"><svg aria-hidden="true"><use href="#i-bolt"/></svg>{% translate 'Сравнить чтение из базы и из кэша' %}<svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <details class="quick-details">
+    <summary>{% translate 'Пример на Python без базы данных' %}</summary>
+    <p>{% translate 'Сохраните код в отдельный файл offer.py и выполните python offer.py. Скрипт сам настраивает Django и ничего не записывает в базу.' %}</p>
+    <div class="quick-code">
+      <div class="quick-file">
+        <span>offer.py</span>
+        <button class="quick-copy" type="button" data-copy-target="quick-python"><svg aria-hidden="true"><use href="#i-copy"/></svg>{% translate 'Скопировать код' %}</button>
+      </div>
+      <pre tabindex="0" aria-label="offer.py"><code id="quick-python">import django
+from django.conf import settings
+
+settings.configure(INSTALLED_APPS=["django.contrib.contenttypes", "nova"])
+django.setup()
+
+from django.db import models
+from nova import NovaModel
+from nova.core.exceptions import NovaValidationError
+
+
+class Offer(NovaModel):
+    price = models.PositiveIntegerField()
+
+    class Meta:
+        app_label = "demo"
+
+
+print(Offer(price="149").to_pydantic().model_dump(exclude_none=True))
+try:
+    Offer(price="oops").to_pydantic()
+except NovaValidationError as error:
+    print(error.details)</code></pre>
+    </div>
+    <p>{% translate 'Схема преобразует строку «149» в целое число. Для «oops» Nova вернёт код ошибки int_parsing в поле price.' %}</p>
+  </details>
+</section>

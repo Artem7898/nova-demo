@@ -37,6 +37,8 @@ def test_pages_and_api_do_not_publish_the_package_release(visitor, language):
         response = visitor.get(url)
         assert response.status_code == 200, url
         content = response.content.decode()
+        if url == "/catalog/":
+            assert content.count(f'href="/products/{pk}/"') == 2
         assert "nova_version" not in content
         assert not PACKAGE_VERSION.search(unescape(re.sub("<[^>]+>", " ", content))), url
         assert not PACKAGE_VERSION.search(content), url
@@ -83,3 +85,35 @@ def test_catalog_write_error_does_not_expose_raw_validation_message(visitor, csr
     )
     assert response.status_code == 400
     assert b"sensitive model value" not in response.content
+
+
+@pytest.mark.parametrize(
+    "language,heading,action,quick_start",
+    [
+        ("ru", "Пять товаров.", "Сравнить SQL", "Быстрый старт"),
+        ("en", "Five products.", "Compare SQL", "Quick start"),
+    ],
+)
+def test_lab_intro_and_package_resources(visitor, language, heading, action, quick_start):
+    visitor.cookies["django_language"] = language
+    html = visitor.get("/").content.decode()
+    assert all(label in html for label in (heading, action, quick_start))
+    assert 'href="#quick-start"' in html
+    assert 'href="https://pypi.org/project/django-nova/"' in html
+    assert 'href="https://github.com/Artem7898/django-nova/blob/main/docs/installation.md"' in html
+    assert "python -m pip install django-nova" in html
+    assert set(re.findall(r'data-example="([^"]+)"', html)) == {"validation", "planner", "cache"}
+    assert 'id="compare-sql"' in html
+    assert 'id="quick-start"' in html
+    assert 'id="clear-history"' in html
+
+
+def test_section_titles_and_descriptions_are_distinct(visitor):
+    pages = [
+        visitor.get(url).content.decode()
+        for url in ("/", "/catalog/", "/schemas/", "/integrations/")
+    ]
+    for pattern in (r"<title>([^<]+)</title>", r'<meta name="description" content="([^"]+)">'):
+        tags = [re.findall(pattern, page) for page in pages]
+        assert all(len(matches) == 1 for matches in tags)
+        assert len({matches[0] for matches in tags}) == len(pages)

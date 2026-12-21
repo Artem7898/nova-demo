@@ -25,7 +25,9 @@ def runtime_context(request):
     return {
         "pytest_enabled": pytest_enabled(),
         "django_version": importlib.metadata.version("django"),
-        "database_vendor": connection.vendor,
+        "database_label": {"postgresql": "PostgreSQL", "sqlite": "SQLite"}.get(
+            connection.vendor, connection.vendor
+        ),
         "scenario_count": len(SCENARIOS),
     }
 

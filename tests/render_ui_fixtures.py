@@ -41,13 +41,17 @@ with tempfile.TemporaryDirectory(prefix="nova-ui-") as temporary:
             for url in ("/lab/api/health/", "/lab/api/schema/product/", "/lab/api/schema/category/")
         }
         with translation.override(language):
-            for scenario in ("validation", "cache"):
+            for scenario in ("validation", "cache", "planner"):
                 api[f"/lab/api/run/{scenario}/"] = run_scenario(scenario)
             fixtures[language] = json.loads(
                 json.dumps(
                     {
                         "pages": pages,
                         "api": api,
+                        "one_row": run_scenario("planner", {"rows": 1}),
+                        "rejected": run_scenario(
+                            "validation", {"name": "Studio Headphones", "price": "-10.00"}
+                        ),
                         "catalog": client.get("/jsi18n/").content.decode(),
                     },
                     cls=DjangoJSONEncoder,
