@@ -1,6 +1,6 @@
 # Full Nova Demo on Railway Hobby — budget up to $15/month
 
-Use this profile to run all 19 current demo scenarios against real PostgreSQL,
+Use this profile to run all 25 current demo scenarios against real PostgreSQL,
 Redis and Memcached. FastAPI remains an OpenAPI projection, GraphQL remains an
 experimental read-only query, and the migration card previews SQL without DDL.
 The hosting plan does not change those documented boundaries.
@@ -102,13 +102,13 @@ services become healthy before testing the application.
 
 1. Open the generated HTTPS URL; check the catalog and RU/EN switching.
 2. In Integrations, confirm PostgreSQL, Redis and Memcached are ready.
-3. Run all checks: expect **19 passed**, with no skipped service scenarios.
+3. Run all checks: expect **25 passed**, with no skipped service scenarios.
 4. Create a catalog entry, refresh, and verify session isolation in another browser.
 5. Restart the web service; the first browser should keep its catalog.
 6. Inspect usage and memory graphs, then check the monthly cost projection.
 
 CI runs the production Docker image with PostgreSQL, Redis and Memcached and
-executes all 19 scenarios through HTTP, including CSRF-protected requests. It also
+executes all 25 scenarios through HTTP, including CSRF-protected requests. It also
 tests SQLite as a separate starter configuration. Passing CI does not verify the
 Railway account's billing settings or an actual Railway deployment.
 

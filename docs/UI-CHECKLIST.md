@@ -2,7 +2,7 @@
 
 After launch, check 1440×900, 1024×768 and 390×844:
 
-1. Home: navigation, a list of 19 scripts and an editor are visible. There is a menu on the phone
+1. Home: navigation, a list of 25 scenarios and an editor are visible. There is a menu on the phone
    it opens with a button; horizontal scrolling of the page is not necessary.
 2. "With error" → launch: REJECTED, no data recorded, JSON contains details.
 3. Cache hit/miss: the second step is 0 SQL. Switching Result/Python/JSON works.
@@ -14,6 +14,12 @@ After launch, check 1440×900, 1024×768 and 390×844:
 8. Schemas: Product/Category/Tag/Report switch fields and JSON.
 9. Integration: real health-check, status unavailable/not configured.
 10. Admin requires login. The API Explorer opens the generated schema.
+
+11. In debug mode, use Enter to start pytest. Check the loading state, four counters,
+    duration, failure list, scrollable output and copy action. Run again at mobile
+    width and press Esc to return focus to the button. Check RU and EN.
+12. With debug off and the demo flag unset, check that the button is hidden and the
+    start endpoint returns HTTP 403 for a valid CSRF-protected POST.
 
 Accessibility: skip-link, label for input, aria-live for notifications,
 visible focus, native dialog, preferences-reduced-motion support.

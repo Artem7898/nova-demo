@@ -1,35 +1,45 @@
-# Delivery verification 0.2.1
+# Verification
 
-Tested on 2026-09-22 on Python 3.12.14, published by django-nova 0.6.3,
-Django 5.2.17 and SQLite. For integrations, real Redis 7.4.2 and
-Memcached 1.6.39 local processes are running.
+The reference environment uses Python 3.12, Node.js 24, the locked dependencies
+and the services in `docker-compose.yml`. The installed package code was compared
+with the upstream release tag. See [the changelog](../CHANGELOG.md) for the pin.
 
-| Verification | Result |
+| Check | Observed result |
 |---|---|
-| `uv sync --locked --all-extras --dev` | the lock file is consistent |
-| `pytest -q -rs -W error::pytest.PytestWarning` with services | **60 passed**, without skipped/warnings |
-| `manage.py nova_smoke --require-services` | **19/19 passed** |
-| `npm test` | **6 DOM tests passed** |
-| `pyright catalog config` | **0 errors, 0 warnings** |
-| Ruff check / format --check | passed |
-| Django system check | 0 issues |
-| makemigrations --check --dry-run | No changes detected |
-| spectacular --validate | passed |
-| collectstatic | build completed |
-| node --check app.js | passed |
-| EN / EN: 12 language checks, cookies, data retention, API and CSRF | passed |
-| compilemessages: django / djangojs | English `.mo` collected |
-| Compose and GitHub workflow | YAML is sorted |
+| SQLite with Redis and Memcached | 153 passed, no failures or skips |
+| PostgreSQL with Redis and Memcached | 153 passed, no failures or skips |
+| Browser pytest suite, isolated SQLite | 57 passed, no external services |
+| Laboratory with all services | 25 scenarios passed |
+| JavaScript DOM tests | 9 passed |
+| Ruff, formatting, Pyright for catalog and config | Passed |
+| Django system checks and migration drift | No issues or pending model changes |
+| Static collection and OpenAPI validation | Passed |
+| Chromium with real pytest responses | Run, copy, rerun, Escape and focus return passed |
+| Production profile | HTTPS redirect, secure cookies, catalog, languages and disabled pytest verified |
 
-Without configured remote services, four integration pytest tests intentionally
-skipped are: Redis backend, Redis utilities, Memcached backend, and shared health.
-In the laboratory itself, three cards are skipped without services.
+The two database rows run the same tests. The browser suite is a subset of each
+row. It covers 17 model tests, 13 query and routing tests and 27 runtime tests.
+It runs in a separate Python process without inheriting the application environment.
+The pytest output contains a controlled task failure from the telemetry test. Use
+the JUnit counts to distinguish this log message from a failed test.
 
-DOM checks use jsdom: Django renders templates in a separate temporary database,
-and saved responses are checked in the UI. This is not visual browser testing.
-The cloud browser of this environment rejected the local address of the application.
-(`ERR_BLOCKED_BY_CLIENT'); desktop/mobile layout should be checked by UI-CHECKLIST.md .
+## Reproduce the checks
 
-PostgreSQL and Docker Compose did not run in this environment. Prepared for them
-the GitHub Actions matrix and the README commands; their successful run is not stated here.
-The behavior of published Nova is checked without editing its installed files.
+Follow the [setup instructions](../README.md) and start the Compose services.
+Use the Redis and Memcached variables from the README. Set `NOVA_DEMO_DB` to
+`sqlite` or `postgres` and run migrations for the selected database.
+
+```sh
+uv run --locked pytest -q -rs -W error::pytest.PytestWarning
+uv run --locked manage.py nova_smoke --require-services
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+```
+
+Without the optional caches, the four integration tests report explicit skips
+for the Redis backend, Redis utilities, Memcached backend and joint health
+check. In the lab, the three remote cards report missing connections. The
+local safe caching example still exercises the package codecs.
+
+For manual checks see the [interface checklist](UI-CHECKLIST.md). No documentation
+generator is configured. The documentation consists of Markdown files.

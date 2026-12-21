@@ -1,27 +1,47 @@
 # Scenario map
 
-| Scenario | What is being performed | Border |
-|---|---|---|
-| Model validation | NovaModel.save, Pydantic, Django clean, Decimal | Temporary recordings |
-| Serialization | to_dict, to_pydantic, Django↔Pydantic, file 4096 B | File by name, without uploading to disk; M2M excluded from canonical schema |
-| Scheduler | build_query_plan/apply_plan, SQL before/after | Abstract projection with category/tags; N+1 vs 2 queries |
-| Cache hit/miss | Two get_or_sets, SQL counters | Memory, within the process |
-| Commit/rollback | Real atomic blocks and on_commit | A consistent scenario |
-| Related models | Changing Category and redoing Product select_related | A real HIT is previously confirmed |
-| Result isolation | Changing the list, model, JSON, select/prefetch | Re-reading from cache without SQL |
-| Context | Nested scopes, gather, exception and cancel | Without global shared mutable state |
-| Async ORM | aget/aexists | SQL is executed in the worker thread, a separate mark as a result |
-| Tasks & retry | start, submit, repeat, SUCCESS, stop | In-process; non-durable distributed queue |
-| DRF | to_drf_serializer, create, partial update, errors | The directory additionally restricts the queryset to the current session |
-| Admin | compile_admin, forms, UI-schema | The real Admin entry is for staff only |
-| Tracing & metrics | nova_span + local exporter + MetricsRegistry | There is no external OTLP; the timing value is indicated as an example |
-| Redis backend | Serialization, TTL=0, generation change | Real service, separate namespace |
-| Redis utilities | Competing lock, rate limit, Pub/Sub |Real Redis; limited wait |
-| Memcached | Value independence, TTL=0, generation | Real service; no flush_all |
-| FastAPI projection | to_fastapi_router + ASGI GET OpenAPI | Schema Preview; non-HTTP CRUD/runtime audit of the adapter |
-| GraphQL projection | to_strawberry_type + execute_sync | Experimental; one fixed scalar read-only request |
-| Migrations / router | SQL CreateIndexConcurrently and resetting replica state | DDL are not performed; replica is not configured |
+Each card runs the installed package against a bounded example. The Python tab shows
+the key operations and a runnable Django shell call with default inputs. Temporary
+catalog rows belong to the scenario and are removed after execution.
 
-The site demonstrates Nova subsystems using limited examples. Full regression analysis,
-The competitive, multiprocess and load set of the main package is not duplicated here.
-The number of green cards is not a metric of package coverage.
+| Scenario | What it verifies | Scope |
+|---|---|---|
+| Model validation | NovaModel.save, Pydantic, Django clean, Decimal | Try both price presets |
+| Serialization | to_dict, to_pydantic, schema registry variants, Django ↔ Pydantic | Unsaved model, 4 KiB file represented by its name |
+| Query planner | build_query_plan and apply_plan, before and after SQL counts | Abstract projection with category and tags |
+| Cache hit/miss | Two get_or_set calls with SQL counters | In-process memory |
+| Commit and rollback | Real transactions and on_commit invalidation | One writer |
+| Related models | Category updates invalidate a cached select_related result | Includes a confirmed hit before the update |
+| Result isolation | Mutations to lists, models, nested JSON, joins and prefetches | Repeated read without SQL |
+| Context | Nested scopes, gather, exception and cancellation | In-process asyncio tasks |
+| Async ORM | Django aget and aexists on a Nova model | SQL runs on the worker thread |
+| Tasks and retry | Controlled failure followed by success on the second attempt | In-process queue drained before responding |
+| DRF | Generated serializer, create, PATCH and invalid price | The public catalog also restricts relations to its session |
+| Admin | compile_admin, forms, UI schema | Staff login required for Django Admin |
+| Tracing and metrics | nova_span, local exporter and MetricsRegistry | Sample timing input, no remote exporter |
+| Redis backend | Synchronous health report, data round trip, TTL and generations | Live Redis, unique keys |
+| Redis tools | Async health, competing locks, rate limit and Pub/Sub | Live Redis, bounded wait |
+| Memcached | Detached values, expiry and generation rotation | Live Memcached, demo namespace |
+| FastAPI projection | Router and ASGI request for OpenAPI | Preview of the generated contract |
+| GraphQL projection | Strawberry type and execute_sync | Experimental, fixed read-only query |
+| Migrations and router | Quoted index SQL in both directions and replica state reset | Preview only, no DDL |
+| Partial saves | Reject a price update if the stored name became invalid | Local experiment rolls back |
+| TypedField and CHECK | Parse an integer string, accept zero and reject a negative value | Column CHECK preview, actual DDL in test database only |
+| Automatic planning | .auto() preserves explicitly requested fields and join keys | Read a product and its category in one query |
+| Database routing | Replica-origin writes go to the primary, AsyncNovaManager reads the chosen alias | Experimental async wrappers, simulated replica origin |
+| Safe caching | Real Redis and Memcached codecs, namespace-scoped clear | Local byte store, no network or global flush |
+| Task limits | Queue saturation, completion and expiry | One pending job and a 50 ms result TTL |
+
+## Additional pytest coverage
+
+The browser suite checks stale writes, mutable JSON, generated types, database CHECK
+enforcement, DRF many-to-many replacement and omission, explicit aliases and hints,
+nested prefetches, replica lag, cache configuration and task scheduling.
+Remote caches default to a data-only format. Tests use a private byte store to
+verify that legacy pickle entries are treated as misses and unscoped Memcached
+clears are refused. The task tests exercise capacity, eviction, TTL, retries,
+keyword arguments and redaction in logs and telemetry. The default asyncio backend
+allows 1,000 outstanding tasks and retains up to 1,000 results for up to one hour.
+
+These examples measure individual runs. They do not establish package-wide
+coverage, deployment scalability or high availability.
