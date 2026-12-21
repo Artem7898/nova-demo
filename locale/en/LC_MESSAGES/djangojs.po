@@ -199,3 +199,39 @@ msgstr "Tests are already running. Try again later."
 
 msgid "Слишком много запусков. Повторите через минуту."
 msgstr "Too many test runs. Try again in a minute."
+
+msgid "История доступна до перезагрузки страницы."
+msgstr "History is available until the page reloads."
+
+msgid "Без плана"
+msgstr "Without the plan"
+
+msgid "С планом Nova"
+msgstr "With the Nova plan"
+
+msgid "На {percent}% меньше SQL-запросов"
+msgstr "{percent}% fewer SQL queries"
+
+msgid "Цена должна быть больше нуля."
+msgstr "The price must be greater than zero."
+
+msgid "Укажите цену от 0,01 до 1 000 000 с точностью до двух знаков после запятой."
+msgstr "Enter a price between 0.01 and 1,000,000 with up to two decimal places."
+
+msgid "Название должно содержать от 2 до 200 символов."
+msgstr "The name must be 2 to 200 characters long."
+
+msgid "Данные отклонены. В базу ничего не записано."
+msgstr "The input was rejected. Nothing was saved to the database."
+
+msgid "Товар прошёл проверку. После записи тестовый товар удалён."
+msgstr "Validation succeeded. The test product was removed after saving."
+
+msgid "Подробности валидации"
+msgstr "Validation details"
+
+msgid "Сервер вернул некорректный результат."
+msgstr "The server returned an invalid result."
+
+msgid "Не прошли проверку: {count}. Откройте результаты сеанса."
+msgstr "Failed checks: {count}. See the session results."

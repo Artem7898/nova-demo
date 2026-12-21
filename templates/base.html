@@ -2,7 +2,7 @@
 <!doctype html><html lang="{{ LANGUAGE_CODE }}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Nova Demo · Interactive playground{% endblock %}</title>
-<meta name="description" content="{% translate 'Проверьте Django Nova в действии: модели, валидация, кэш, async, DRF и наблюдаемость.' %}">
+<meta name="description" content="{% block description %}{% translate 'Проверьте Django Nova в действии: модели, валидация, кэш, async, DRF и наблюдаемость.' %}{% endblock %}">
 <link rel="icon" href="{% static 'demo/favicon.svg' %}" type="image/svg+xml">
 <link rel="stylesheet" href="{% static 'demo/app.css' %}">
 <script src="{% url 'javascript-catalog' %}" defer></script>
@@ -29,7 +29,9 @@
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
 </defs></svg>
 <a class="skip-link" href="#main">{% translate 'К содержимому' %}</a>
+<div id="menu-shade" hidden></div>
 <aside class="sidebar" id="sidebar">
+<button type="button" class="icon-button" id="close-sidebar" aria-label="{% translate 'Закрыть меню' %}"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
 <a href="/" class="brand"><span class="brand-mark">n<span>✳</span></span><span>nova<span class="brand-demo"> / demo</span></span></a>
 <div class="workspace-label"><span class="tiny-dot"></span> DEVELOPER PLAYGROUND</div>
 <div class="nav-label">{% translate 'РАБОЧЕЕ ПРОСТРАНСТВО' %}</div>
@@ -40,12 +42,15 @@
 <a href="/integrations/" class="nav-item {% if page == 'integrations' %}active{% endif %}" {% if page == 'integrations' %}aria-current="page"{% endif %}><svg><use href="#i-plug"/></svg>{% translate 'Интеграции' %}</a>
 </nav>
 <div class="nav-label secondary-label">{% translate 'РЕСУРСЫ' %}</div>
-<nav aria-label="{% translate 'Ресурсы' %}"><a href="/api/docs/" class="nav-item"><svg><use href="#i-book"/></svg>API Explorer<svg class="external"><use href="#i-external"/></svg></a>
+<nav aria-label="{% translate 'Ресурсы' %}">
+<a href="/#quick-start" class="nav-item"><svg aria-hidden="true"><use href="#i-bolt"/></svg>{% translate 'Быстрый старт' %}</a>
+<a href="https://pypi.org/project/django-nova/" class="nav-item" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-box"/></svg>PyPI<svg class="external" aria-hidden="true"><use href="#i-external"/></svg></a>
+<a href="/api/docs/" class="nav-item"><svg><use href="#i-book"/></svg>API Explorer<svg class="external"><use href="#i-external"/></svg></a>
 <a href="/admin/" class="nav-item"><svg><use href="#i-shield"/></svg>Django Admin<svg class="external"><use href="#i-external"/></svg></a>
 <a href="https://github.com/Artem7898/django-nova" target="_blank" rel="noopener" class="nav-item"><svg><use href="#i-code"/></svg>{% translate 'Исходный код' %}<svg class="external"><use href="#i-external"/></svg></a></nav>
 <div class="sidebar-bottom"><div class="build-card"><span class="version-dot"></span><strong>Django Nova</strong><span class="beta-badge">BETA</span><p>Production-oriented.<br>{% translate 'Проверяемое поведение.' %}</p></div><div class="maintainer"><div class="avatar">A</div><div><strong>Artem7898</strong><small>{% translate 'Автор Django Nova' %}</small></div></div></div>
 </aside>
-<div class="app-shell"><header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-menu" aria-label="{% translate 'Открыть меню' %}" aria-expanded="false"><svg><use href="#i-menu"/></svg></button><span>Workspace</span><span class="crumb-slash">/</span><strong>{% if page == 'catalog' %}{% translate 'Демо-каталог' %}{% elif page == 'schemas' %}{% translate 'Схемы и контракты' %}{% elif page == 'integrations' %}{% translate 'Интеграции' %}{% else %}{% translate 'Лаборатория' %}{% endif %}</strong></div><div class="topbar-right"><form class="language-switcher" action="{% url 'set_language' %}" method="post" aria-label="{% translate 'Язык интерфейса' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" name="language" value="ru" lang="ru" aria-label="Русский" aria-pressed="{% if LANGUAGE_CODE == 'ru' %}true{% else %}false{% endif %}" class="{% if LANGUAGE_CODE == 'ru' %}active{% endif %}">RU</button><button type="submit" name="language" value="en" lang="en" aria-label="English" aria-pressed="{% if LANGUAGE_CODE == 'en' %}true{% else %}false{% endif %}" class="{% if LANGUAGE_CODE == 'en' %}active{% endif %}">EN</button></form><span class="environment"><span class="tiny-dot"></span> {{ database_vendor }} environment</span><a href="/api/docs/" class="top-link">API docs <svg><use href="#i-external"/></svg></a></div></header>
+<div class="app-shell"><header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-menu" aria-controls="sidebar" aria-label="{% translate 'Открыть меню' %}" aria-expanded="false"><svg><use href="#i-menu"/></svg></button><span>Workspace</span><span class="crumb-slash">/</span><strong>{% if page == 'catalog' %}{% translate 'Демо-каталог' %}{% elif page == 'schemas' %}{% translate 'Схемы и контракты' %}{% elif page == 'integrations' %}{% translate 'Интеграции' %}{% else %}{% translate 'Лаборатория' %}{% endif %}</strong></div><div class="topbar-right"><form class="language-switcher" action="{% url 'set_language' %}" method="post" aria-label="{% translate 'Язык интерфейса' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" name="language" value="ru" lang="ru" aria-label="Русский" aria-pressed="{% if LANGUAGE_CODE == 'ru' %}true{% else %}false{% endif %}" class="{% if LANGUAGE_CODE == 'ru' %}active{% endif %}">RU</button><button type="submit" name="language" value="en" lang="en" aria-label="English" aria-pressed="{% if LANGUAGE_CODE == 'en' %}true{% else %}false{% endif %}" class="{% if LANGUAGE_CODE == 'en' %}active{% endif %}">EN</button></form><span class="environment"><span class="tiny-dot"></span> {{ database_vendor }} environment</span><a href="/api/docs/" class="top-link">API docs <svg><use href="#i-external"/></svg></a></div></header>
 <main id="main">{% block content %}{% endblock %}</main>
 <footer><span>Nova Demo <span class="footer-dot">·</span> Django {{ django_version }}</span><span>{% translate 'Реальный код. Наблюдаемые результаты.' %}</span></footer></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

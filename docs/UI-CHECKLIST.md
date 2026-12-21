@@ -1,12 +1,14 @@
 # Manual interface check
 
-After launch, check 1440×900, 1024×768 and 390×844:
+After launch, check the following at 1440×900, 1024×768, 390×844 and 320×640.
 
-1. Home: navigation, a list of 25 scenarios and an editor are visible. There is a menu on the phone
-   it opens with a button; horizontal scrolling of the page is not necessary.
+1. Verify that all 25 scenarios are available and the page has no horizontal overflow.
+   On mobile, open and close the menu with the close button, backdrop and Escape.
+   Select a scenario, check the editor and run button are in view, then use **Back to scenarios**.
 2. "With error" → launch: REJECTED, no data recorded, JSON contains details.
 3. Cache hit/miss: the second step is 0 SQL. Switching Result/Python/JSON works.
-4. "Run all": the buttons are blocked; missing services are clearly skipped.
+4. Select **Run all scenarios**. Controls are disabled while the run is active.
+   Missing services are marked as skipped. On completion the history is in view.
 5. Export saves the JSON of the current launches, copying works on localhost/HTTPS.
 6. Catalog: SVG cards, search, creation, price editing, negative price,
    deleting a test product. Esc closes the dialog, but Tab does not exit it.
@@ -24,6 +26,18 @@ After launch, check 1440×900, 1024×768 and 390×844:
 Accessibility: skip-link, label for input, aria-live for notifications,
 visible focus, native dialog, preferences-reduced-motion support.
 
+
+## SQL, saved runs and quick start
+
+- **Compare SQL** starts a live comparison. With five products, expect 11 and 2
+  queries. With one product, expect 3 and 2. Only show savings when both queries
+  return the same data. Check the two counts against the raw response.
+- Open the catalog and return to the lab in the same tab. Open the saved run.
+  Check its inputs and the exported JSON. Reload, then clear history and confirm
+  the catalog still contains the visitor's products.
+- Copy both the installation command and the full Python example over HTTPS or
+  localhost. Open all three examples and check no request runs until you choose
+  **Run scenario**. Check the PyPI and documentation links.
 
 ## RU / EN
 

@@ -9,7 +9,7 @@ assert.equal(rendered.status,0,rendered.stderr);
 const fixtures = JSON.parse(rendered.stdout);
 const script = readFileSync('static/demo/app.js','utf8');
 const tick = () => new Promise(resolve=>setTimeout(resolve,5));
-function boot(path, language='ru') {
+function boot(path, language='ru', prepare = () => {}) {
   const localized = fixtures[language];
   const errors=[]; const calls=[]; const virtualConsole=new VirtualConsole();
   virtualConsole.on('jsdomError', e=>errors.push(e));
@@ -17,11 +17,15 @@ function boot(path, language='ru') {
   const w=dom.window;
   w.fetch=async(url,opts={})=>{
     calls.push({url,...opts});
-    const data=localized.api[url] || {id:999,name:'Created',price:'29.00'};
+    const payload = url.startsWith('/lab/api/run/') ? JSON.parse(opts.body) : {};
+    let data = localized.api[url] || {id:999,name:'Created',price:'29.00'};
+    if (url === '/lab/api/run/validation/' && payload.price === '-10.00') data = localized.rejected;
+    if (url === '/lab/api/run/planner/' && payload.rows === 1) data = localized.one_row;
     return {ok:true,status:200,headers:{get:()=> 'application/json'},json:async()=>data};
   };
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  prepare(w);
   w.eval(localized.catalog);
   w.eval(script);
   return {dom,w,d:w.document,errors,calls};
@@ -268,27 +272,313 @@ test('pytest handles a concurrent run, rate limit and timeout without leaving a 
   } finally {dom.window.close();}
 });
 
+async function downloadResults(w) {
+  let download;
+  w.URL.createObjectURL = blob => { download = blob; return 'blob:demo'; };
+  w.HTMLAnchorElement.prototype.click = function () {
+    assert.equal(this.download,'nova-demo-results.json');
+  };
+  w.document.querySelector('#export-results').click();
+  return new Promise((resolve, reject) => {
+    const reader = new w.FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(download);
+  });
+}
+
 test('export contains actual scenario results without the package version', async () => {
   const {dom, d, w, errors} = boot('/');
   try {
-    let download;
-    w.URL.createObjectURL = blob => { download = blob; return 'blob:demo'; };
-    w.HTMLAnchorElement.prototype.click = function () {
-      assert.equal(this.download,'nova-demo-results.json');
-    };
     d.querySelector('#run-scenario').click();
     await tick();
-    d.querySelector('#export-results').click();
-    const json = await new Promise((resolve, reject) => {
-      const reader = new w.FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsText(download);
-    });
+    const json = await downloadResults(w);
     const data = JSON.parse(json);
     assert.deepEqual(Object.keys(data).sort(),['exported_at', 'results']);
     assert.equal(data.results[0].status,'passed');
     assert.doesNotMatch(json,/nova_version|(?:django[- ])?nova\s+v?\d+\.\d+\.\d+/i);
     assert.deepEqual(errors,[]);
+  } finally {dom.window.close();}
+});
+
+const historyKey = 'nova-demo:history:v1';
+
+for (const language of ['ru', 'en']) {
+  test(`${language}: examples select a scenario and move focus without submitting it`, async () => {
+    const {dom, d, w, calls, errors} = boot('/', language);
+    try {
+      const scenarios = JSON.parse(d.querySelector('#scenario-data').textContent);
+      for (const id of ['planner', 'cache', 'validation']) {
+        const scenario = scenarios.find(item => item.id === id);
+        d.querySelector(`[data-example="${id}"]`).click();
+        assert.equal(new URL(w.location.href).searchParams.get('scenario'), id);
+        assert.equal(d.activeElement, d.querySelector('#experiment-title'));
+        assert.equal(d.activeElement.textContent, scenario.title);
+        assert.deepEqual(JSON.parse(d.querySelector('#payload').value), scenario.payload);
+        assert.equal(d.querySelector('#payload').readOnly, id === 'cache');
+        d.querySelector('#back-to-scenarios').click();
+        assert.equal(d.activeElement, d.querySelector('#scenario-search'));
+      }
+      await tick();
+      assert.ok(!calls.some(call => call.method === 'POST'));
+      assert.equal(d.querySelector('#session-history').hidden, true);
+      assert.deepEqual(errors, []);
+    } finally {dom.window.close();}
+  });
+
+  test(`${language}: SQL comparison runs the planner and recalculates savings when rows change`, async () => {
+    const {dom, d, calls, errors} = boot('/', language);
+    try {
+      const compare = d.querySelector('#compare-sql');
+      compare.click();
+      assert.ok(compare.disabled);
+      compare.click();
+      await tick();
+      const posts = calls.filter(call => call.method === 'POST');
+      assert.equal(posts.length, 1);
+      assert.equal(posts[0].url, '/lab/api/run/planner/');
+      assert.deepEqual(JSON.parse(posts[0].body), {rows: 5});
+      assert.equal(compare.disabled, false);
+      assert.equal(d.activeElement, d.querySelector('#result-panel'));
+
+      function checkChart(before, savings) {
+        const chart = d.querySelector('#result-panel .sql-comparison');
+        assert.equal(chart.querySelector('[data-series="before"] strong').textContent, before + ' SQL');
+        assert.equal(chart.querySelector('[data-series="after"] strong').textContent, '2 SQL');
+        const [full, reduced] = [...chart.querySelectorAll('.sql-track > span')].map(bar => parseFloat(bar.style.width));
+        assert.equal(full, 100);
+        assert.equal(Math.round(100 - reduced), savings);
+        const label = chart.querySelector('.sql-savings').textContent;
+        assert.ok(label.includes(savings + '%'), label);
+        assert.match(label, language === 'ru' ? /меньше SQL/ : /fewer SQL/i);
+      }
+      checkChart(11, 82);
+      d.querySelector('#payload').value = '{"rows":1}';
+      d.querySelector('#run-scenario').click();
+      await tick();
+      checkChart(3, 33);
+      assert.equal(d.querySelectorAll('#history-body [data-history="planner"]').length, 1);
+      d.querySelector('[data-scenario="cache"]').click();
+      assert.equal(d.querySelector('.sql-comparison'), null);
+      assert.deepEqual(errors, []);
+    } finally {dom.window.close();}
+  });
+
+  test(`${language}: invalid price shows a localized summary with separate technical details`, async () => {
+    const {dom, d, errors} = boot('/', language);
+    try {
+      d.querySelector('#invalid-preset').click();
+      d.querySelector('#run-scenario').click();
+      await tick();
+      const summary = d.querySelector('.validation-summary').textContent;
+      assert.match(summary, /REJECTED/);
+      assert.match(summary, language === 'ru' ? /Цена должна быть больше нуля/ : /price.*(zero|positive|0)/i);
+      assert.doesNotMatch(summary, /greater_than|ProductContract/);
+      const details = d.querySelector('details.validation-details');
+      assert.equal(details.open, false);
+      details.querySelector('summary').click();
+      assert.equal(details.open, true);
+      assert.match(details.textContent, /greater_than/);
+      assert.deepEqual(JSON.parse(d.querySelector('#json-output').textContent), fixtures[language].rejected);
+      d.querySelector('#valid-preset').click();
+      d.querySelector('#run-scenario').click();
+      await tick();
+      assert.match(d.querySelector('.validation-summary').textContent, /ACCEPTED/);
+      assert.doesNotMatch(d.querySelector('#result-panel').textContent, /greater_than|REJECTED/);
+      assert.deepEqual(errors, []);
+    } finally {dom.window.close();}
+  });
+}
+
+test('reloading a tab restores results for inspection and export, then clearing forgets only that history', async () => {
+  const first = boot('/');
+  let stored, emptyCounter;
+  try {
+    emptyCounter = first.d.querySelector('#session-pass').textContent;
+    first.d.querySelector('#compare-sql').click();
+    await tick();
+    first.d.querySelector('[data-scenario="cache"]').click();
+    first.d.querySelector('#run-scenario').click();
+    await tick();
+    stored = first.w.sessionStorage.getItem(historyKey);
+    assert.ok(stored);
+    assert.equal(first.w.localStorage.getItem(historyKey), null);
+    assert.deepEqual(first.errors, []);
+  } finally {first.dom.window.close();}
+
+  const {dom, d, w, calls, errors} = boot('/', 'ru', win => {
+    win.sessionStorage.setItem(historyKey, stored);
+    win.sessionStorage.setItem('unrelated', 'keep');
+  });
+  try {
+    assert.equal(d.querySelector('#session-history').hidden, false);
+    assert.match(d.querySelector('#session-pass').textContent, /2\s*\/\s*2/);
+    assert.equal(d.querySelector('#export-results').disabled, false);
+    d.querySelector('#history-body [data-history="planner"]').click();
+    assert.equal(new URL(w.location.href).searchParams.get('scenario'), 'planner');
+    assert.match(d.querySelector('.sql-savings').textContent, /82%/);
+    const planner = fixtures.ru.api['/lab/api/run/planner/'];
+    assert.deepEqual(JSON.parse(d.querySelector('#json-output').textContent), planner);
+    const {results} = JSON.parse(await downloadResults(w));
+    assert.deepEqual(results.sort((a, b) => a.id.localeCompare(b.id)), [
+      fixtures.ru.api['/lab/api/run/cache/'], planner
+    ]);
+    assert.ok(!calls.some(call => call.method === 'POST'));
+    d.querySelector('#clear-history').click();
+    assert.equal(w.sessionStorage.getItem(historyKey), null);
+    assert.equal(w.sessionStorage.getItem('unrelated'), 'keep');
+    assert.equal(d.querySelector('#session-pass').textContent, emptyCounter);
+    assert.equal(d.querySelector('#history-body').children.length, 0);
+    assert.equal(d.querySelector('#export-results').disabled, true);
+    assert.equal(d.querySelector('#session-history').hidden, true);
+    assert.equal(d.querySelector('.sql-comparison'), null);
+    assert.deepEqual(errors, []);
+  } finally {dom.window.close();}
+});
+
+test('unavailable or malformed session storage still permits a run, export and clear', async () => {
+  for (const prepare of [
+    w => Object.defineProperty(w, 'sessionStorage', {
+      get() { throw new w.DOMException('Storage disabled', 'SecurityError'); }
+    }),
+    w => { w.sessionStorage.setItem(historyKey, '{invalid'); },
+    w => { w.Storage.prototype.setItem = () => { throw new w.DOMException('Full', 'QuotaExceededError'); }; }
+  ]) {
+    const {dom, d, w, errors} = boot('/', 'en', prepare);
+    try {
+      d.querySelector('#run-scenario').click();
+      await tick();
+      assert.equal(d.querySelector('#experiment-status').textContent, 'Passed');
+      assert.deepEqual(JSON.parse(await downloadResults(w)).results, [fixtures.en.api['/lab/api/run/validation/']]);
+      d.querySelector('#clear-history').click();
+      assert.equal(d.querySelector('#session-history').hidden, true);
+      assert.deepEqual(errors, []);
+    } finally {dom.window.close();}
+  }
+});
+
+test('quick start copies the installation command and the complete Python example', async () => {
+  const {dom, d, w, errors} = boot('/', 'en');
+  try {
+    const copies = [];
+    w.navigator.clipboard = {writeText: async value => copies.push(value)};
+    d.querySelector('[data-copy-target="quick-install"]').click();
+    d.querySelector('.quick-details summary').click();
+    d.querySelector('[data-copy-target="quick-python"]').click();
+    await tick();
+    assert.deepEqual(copies, [
+      'python -m pip install django-nova',
+      d.querySelector('#quick-python').textContent
+    ]);
+    assert.match(copies[1], /django\.setup\(\)/);
+    assert.deepEqual(errors, []);
+  } finally {dom.window.close();}
+});
+
+test('mobile sidebar returns focus on close and scenario selection focuses the editor', async () => {
+  const {dom, d, w, errors} = boot('/', 'ru', win => { win.innerWidth = 390; });
+  try {
+    const menu = d.querySelector('.mobile-menu');
+    const sidebar = d.querySelector('#sidebar');
+    const shade = d.querySelector('#menu-shade');
+    const close = d.querySelector('#close-sidebar');
+    for (const dismiss of [
+      () => close.click(),
+      () => shade.click(),
+      () => close.dispatchEvent(new w.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))
+    ]) {
+      menu.click();
+      assert.equal(menu.getAttribute('aria-expanded'), 'true');
+      assert.equal(shade.hidden, false);
+      assert.ok(sidebar.classList.contains('open'));
+      assert.equal(sidebar.inert, false);
+      assert.equal(d.querySelector('.app-shell').inert, true);
+      assert.equal(d.activeElement, close);
+      dismiss();
+      assert.equal(menu.getAttribute('aria-expanded'), 'false');
+      assert.equal(shade.hidden, true);
+      assert.ok(!sidebar.classList.contains('open'));
+      assert.equal(sidebar.inert, true);
+      assert.equal(d.querySelector('.app-shell').inert, false);
+      assert.equal(d.activeElement, menu);
+    }
+    d.querySelector('[data-scenario="cache"]').click();
+    assert.equal(d.activeElement, d.querySelector('#experiment-title'));
+    d.querySelector('#run-scenario').click();
+    await tick();
+    assert.equal(d.activeElement, d.querySelector('#result-panel'));
+    assert.deepEqual(errors, []);
+  } finally {dom.window.close();}
+});
+
+test('a rate limit interrupts run-all without erasing the successful run or error message', async () => {
+  const {dom, d, w, errors} = boot('/', 'en');
+  try {
+    const button = d.querySelector('#run-all');
+    const original = button.textContent;
+    const message = 'Too many runs. Please wait.';
+    const requests = [];
+    w.fetch = async url => {
+      requests.push(url);
+      return url === '/lab/api/run/validation/'
+        ? pytestResponse(fixtures.en.api[url])
+        : pytestResponse({detail: message}, 429);
+    };
+    button.click();
+    await tick();
+    assert.equal(requests.length, 2);
+    assert.equal(d.querySelector('#toast').textContent, message);
+    assert.equal(d.querySelector('#result-panel').textContent, message);
+    assert.equal(button.disabled, false);
+    assert.equal(button.textContent, original);
+    assert.deepEqual(JSON.parse(await downloadResults(w)).results, [fixtures.en.api['/lab/api/run/validation/']]);
+    assert.deepEqual(errors, []);
+  } finally {dom.window.close();}
+});
+
+test('history ignores malformed runs and never claims SQL savings when results differ', async () => {
+  const planner = structuredClone(fixtures.en.api['/lab/api/run/planner/']);
+  planner.status = 'failed';
+  planner.checks = [{label: '<img src=x> mismatch', passed: false}];
+  const {dom, d, w, errors} = boot('/', 'en', win => {
+    win.sessionStorage.setItem(historyKey, JSON.stringify([
+      null, {id: 'cache'}, {...planner, id: 'unknown'}, planner
+    ]));
+  });
+  try {
+    assert.equal(d.querySelector('#history-body').children.length, 1);
+    d.querySelector('[data-history="planner"]').click();
+    assert.equal(d.querySelector('.sql-savings'), null);
+    assert.equal(d.querySelector('#result-panel img'), null);
+    assert.match(d.querySelector('#result-panel').textContent, /<img src=x> mismatch/);
+    assert.deepEqual(JSON.parse(await downloadResults(w)).results, [planner]);
+    assert.deepEqual(errors, []);
+  } finally {dom.window.close();}
+});
+
+test('stored planner results reopen with the measured row count and comparison resets to five', async () => {
+  const first = boot('/');
+  let stored;
+  try {
+    first.d.querySelector('[data-scenario="planner"]').click();
+    first.d.querySelector('#payload').value = '{"rows":1,"unrelated":"omit-me"}';
+    first.d.querySelector('#run-scenario').click();
+    await tick();
+    stored = first.w.sessionStorage.getItem(historyKey);
+    assert.ok(stored);
+    assert.ok(!stored.includes('omit-me'));
+  } finally {first.dom.window.close();}
+
+  const {dom, d, w, calls, errors} = boot('/', 'ru', win => win.sessionStorage.setItem(historyKey, stored));
+  try {
+    d.querySelector('[data-history="planner"]').click();
+    assert.deepEqual(JSON.parse(d.querySelector('#payload').value), {rows:1});
+    assert.match(d.querySelector('.sql-savings').textContent, /33%/);
+    assert.deepEqual(JSON.parse(await downloadResults(w)).results, [fixtures.ru.one_row]);
+    d.querySelector('#compare-sql').click();
+    await tick();
+    assert.deepEqual(JSON.parse(calls.find(call=>call.method==='POST').body), {rows:5});
+    assert.match(d.querySelector('.sql-savings').textContent, /82%/);
+    assert.deepEqual(errors, []);
   } finally {dom.window.close();}
 });
