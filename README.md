@@ -1,11 +1,10 @@
 # Nova Demo — interactive dogfooding lab
 
-Interactive Django application for checking **published django-nova 0.6.3**.
-Demo version — **0.2.1**. This is a separate project, not an update of the Nova package sources.
+An interactive Django application for testing the published [Django Nova package](https://github.com/Artem7898/django-nova).
 
 Live demo: **[https://novademo.tech](https://novademo.tech)** — hosted on a [Hostinger VPS](https://www.hostinger.com/).
 
-The lab contains 19 executable scripts, a CRUD catalog, a schema inspector,
+The lab contains 25 executable scenarios, a CRUD catalog, a schema inspector,
 connection statuses, a Swagger UI, and a closed Django Admin. Interface in Russian and English (RU / EN),
 adaptive grid, keyboard navigation, JSON editor, error presets,
 SQL counters and export of startup results. The catalog images are local SVG.
@@ -13,7 +12,7 @@ Fonts are downloaded from Google Fonts; if there is no network, the system font 
 
 ## Quick Launch: SQLite
 
-We need Python 3.12 and uv. Unzip the archive into a separate folder:
+Install Python 3.12 and uv, then run the following commands from the parent of the checkout.
 
 ```bash
 cd nova-demo
@@ -22,7 +21,7 @@ uv run --locked manage.py migrate
 uv run --locked manage.py runserver
 ```
 
-Open **http://127.0.0.1:8000 /**. The first entry creates your sandbox:
+Open **http://127.0.0.1:8000/**. The first entry creates your sandbox:
 8 products and 3 categories. You don't need an account. Each browser session sees
 its own records; the administrative part remains accessible only to staff.
 
@@ -34,6 +33,31 @@ Open "Demo" catalog → "Create product" for CRUD. A negative price will give an
 Nova, and the correct entry will appear in your sandbox. In Swagger, visit
 the main page first: it creates a session and a CSRF cookie. POST/PATCH/DELETE requests
 require the `X-CSRFToken` header. The catalog interface sends it automatically.
+
+## Run release tests in the browser
+
+The laboratory's **Run tests (pytest)** button runs the three release test modules
+for models, queries and runtime behavior. Each run uses an isolated SQLite test
+database. The integration and deployment suites remain available from the command line.
+The Python tab on each scenario includes a command for the Django shell. Start it with
+`uv run --locked manage.py shell` and paste the example there.
+
+The button is available in debug mode. In a dedicated Linux demo deployment with
+debug disabled, set `DEMO_ALLOW_TEST_RUN=true` to opt in. Leave it unset in production.
+`NOVA_DEMO_ALLOW_RUNS=0` disables both laboratory and pytest runs.
+The supplied Docker image includes just the release tests and their test dependencies.
+For a local runtime installation without development tools, include `--group demo-tests`.
+
+A CSRF-protected POST to `/lab/api/pytest/` accepts no options. It returns a job ID
+with HTTP 202. The page polls `/lab/api/pytest/<id>/` using the same session.
+The most recent job stays accessible for five minutes. A second concurrent run returns
+409. The limit is five starts per minute across workers sharing the same temporary
+directory. The process has 60 seconds and the page receives up to 64 KiB of sanitized
+output. Closing the dialog leaves the run active.
+
+Use a single application instance for this feature. Multiple containers have separate
+locks and result files. Only enable it for trusted builds, since the tests execute
+with the web worker's filesystem permissions. Keep HTTPS and edge rate limits in place.
 
 ## Interface language
 
@@ -82,11 +106,11 @@ uv run --locked manage.py migrate
 uv run --locked manage.py runserver
 ```
 
-The alternative: copy `.env.example` to `.env`, fill in the values and use
-`uv run --locked --env-file .env manage.py ...`for **each** team.
+Alternatively, copy `.env.example` to `.env`, fill in the values and use
+`uv run --locked --env-file .env manage.py ...` for each command.
 The settings do not automatically read `.env`.
 
-Stop: `docker compose down'. The volume `pgdata' is saved. Do not use `down -v'
+Stop the services with `docker compose down`. This preserves `pgdata`. Avoid `down -v`
 if you want to save PostgreSQL.
 
 ## Checks

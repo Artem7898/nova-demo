@@ -1,6 +1,6 @@
 # Nova Demo on Railway Free
 
-For all services and all 19 scenarios, use the
+For all services and all 25 scenarios, use the
 [Railway Hobby guide with a $15 budget](railway-hobby.md).
 
 This deployment runs one Django service with SQLite on a persistent volume.
@@ -53,7 +53,7 @@ Keep copies of any demo data you need: a volume is not a backup.
    Redeploy after generating or changing the domain.
 7. Deploy, wait for the healthcheck, and open the generated **HTTPS** URL.
    Check `/`, `/catalog/`, RU/EN, and **Run all checks**. Without remote caches,
-   expect 16 successful scenarios and 3 explicit skips, not 19 remote-service checks.
+   expect 22 successful scenarios and 3 explicit skips.
 8. Restart the service and verify that the same browser still sees its catalog.
    SQLite and media live under the attached volume; collected static assets live
    in the image. No admin account is created automatically.

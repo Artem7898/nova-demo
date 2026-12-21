@@ -32,7 +32,9 @@ class WorkspaceMixin(viewsets.GenericViewSet):
 
     def handle_exception(self, exc):
         if isinstance(exc, (NovaValidationError, DjangoValidationError)):
-            exc = serializers.ValidationError({"detail": str(exc)})
+            exc = serializers.ValidationError(
+                {"detail": gettext("Операция не прошла проверку данных.")}
+            )
         elif isinstance(exc, IntegrityError):
             exc = serializers.ValidationError(
                 {"detail": gettext("Операция нарушает ограничение базы данных.")}

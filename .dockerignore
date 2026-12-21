@@ -8,7 +8,9 @@
 node_modules
 staticfiles
 media
-tests
+tests/*
+!tests/conftest.py
+!tests/test_release_*.py
 .pytest_cache
 .ruff_cache
 .coverage*

@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+- Upgrade django-nova from 0.6.3 to 0.7.2 (tag v0.7.2, commit
+  4ee61cda7c6c679de3985312b94635c006312ea7). Other locked package versions are unchanged.
+- Add six scenarios and offline regression tests for model writes, generated schemas,
+  routing, query planning, cache serialization, task retention and error reporting.
+- Add a session-bound asynchronous pytest dialog with a fixed SQLite suite.
+  Production deployments require explicit opt-in.
+- Remove the package version from public pages, API responses and exported results.
+
 - Extend the Railway profile to PostgreSQL with required connection variables and
   an optional full-demo check that requires Redis/Memcached configuration.
-- Add a production-container CI job exercising all 19 scenarios through HTTP on
+- Add a production-container CI job exercising all 25 scenarios through HTTP on
   PostgreSQL, Redis and Memcached, including HTTPS proxy handling and CSRF.
 - Serve uploaded product images only to the owning visitor workspace or staff;
   protect media in development and production with the same access checks.

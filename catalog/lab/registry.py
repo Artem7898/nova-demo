@@ -1,5 +1,7 @@
 """Every card names an executable scenario and its actual boundary."""
 
+from textwrap import indent
+
 from django.utils.translation import gettext_lazy
 
 GROUP_LABELS = {
@@ -20,7 +22,15 @@ def scenario(id, title, group, description, code, payload=None, *, requirement=N
         "group": GROUP_LABELS[group],
         "group_id": group,
         "description": description,
-        "code": code,
+        # The key operations are excerpts. The shell command below them supplies
+        # the fixtures, local clients, async context and cleanup used by the card.
+        "code": (
+            f"{indent(code, '# ')}\n\n"
+            "# python manage.py shell\n"
+            "from catalog.lab.runner import run_scenario\n"
+            f"result = run_scenario({id!r}, {payload or {}!r})\n"
+            "print(result)"
+        ),
         "payload": payload or {},
         "requirement": requirement,
         "mode": mode,
@@ -33,7 +43,7 @@ SCENARIOS = [
         gettext_lazy("Валидация модели"),
         "basics",
         gettext_lazy("Измените цену или название. Nova проверит данные до записи в БД."),
-        "product = Product(**payload)\nproduct.save()  # Pydantic → Django → clean → constraints",
+        "product = Product(category=category, **payload)\nproduct.save()  # Pydantic → Django → clean → constraints",
         {"name": "Studio Headphones", "price": "129.00"},
     ),
     scenario(
@@ -109,7 +119,7 @@ SCENARIOS = [
         gettext_lazy(
             "Сгенерированный сериализатор: create, PATCH и отклонение отрицательной цены."
         ),
-        "Serializer = to_drf_serializer(Product)\nserializer.is_valid(raise_exception=True)\nserializer.save()",
+        "Serializer = to_drf_serializer(Product)\nserializer = Serializer(data=data)\nserializer.is_valid(raise_exception=True)\nserializer.save()",
     ),
     scenario(
         "admin",
@@ -130,7 +140,7 @@ SCENARIOS = [
         "Redis backend",
         "infrastructure",
         gettext_lazy("Round-trip, TTL и смена общего поколения на настоящем Redis."),
-        "backend.set(key, value, ttl=30)\nbackend.rotate_generation(scope)",
+        "backend.set(key, value, ttl=30)\nbackend.rotate_generation(token)",
         requirement="redis",
     ),
     scenario(
@@ -138,7 +148,7 @@ SCENARIOS = [
         "Locks, rate limit, Pub/Sub",
         "infrastructure",
         gettext_lazy("Конкурирующие блокировки, лимит запросов и доставка сообщения через Redis."),
-        "await lock.acquire()\ncheck_rate_limit(key, limit=2, window_secs=10)\nawait bus.publish(event)",
+        "await lock.acquire()\nawait async_check_rate_limit(token, 2, 10, client=client)\nawait bus.publish(event)",
         requirement="redis",
     ),
     scenario(
@@ -146,7 +156,7 @@ SCENARIOS = [
         "Memcached backend",
         "infrastructure",
         gettext_lazy("Независимое хранение, TTL и общие поколения на настоящем Memcached."),
-        "backend.set(key, value, ttl=30)\nbackend.get(key)\nbackend.rotate_generation(scope)",
+        "backend.set(key, value, ttl=30)\nbackend.get(key)\nbackend.rotate_generation(token)",
         requirement="memcached",
     ),
     scenario(
@@ -165,7 +175,7 @@ SCENARIOS = [
         gettext_lazy(
             "Эксперимент: Strawberry-тип из Pydantic и выполнение ограниченного read-only запроса."
         ),
-        'GraphType = to_strawberry_type(schema=CategoryRead)\nschema.execute_sync("{ example { name } }")',
+        'GraphType = to_strawberry_type(schema=ExampleContract)\nschema.execute_sync("{ example { name } }")',
         requirement="adapters",
         mode="experimental",
     ),
@@ -176,8 +186,61 @@ SCENARIOS = [
         gettext_lazy(
             "Просмотр SQL CreateIndexConcurrently и состояния маршрутизатора. DDL и репликация не выполняются."
         ),
-        "operation = CreateIndexConcurrently(...)\nprint(operation.sql)",
+        "operation = CreateIndexConcurrently(table='catalog_product', index_name='demo_product_name_idx', columns=['name'])\nprint(operation.sql)",
         mode="preview",
+    ),
+    scenario(
+        "partial_save",
+        gettext_lazy("Частичное сохранение"),
+        "basics",
+        gettext_lazy(
+            "Изменим только цену. Некорректное название в базе должно заблокировать запись."
+        ),
+        'product.price = Decimal("149.00")\nproduct.save(update_fields=["price"])\nproduct.refresh_from_db()',
+    ),
+    scenario(
+        "typed_fields",
+        gettext_lazy("TypedField и CHECK"),
+        "basics",
+        gettext_lazy(
+            "Преобразуем строку в число и проверим ограничение PositiveIntegerField без изменения таблиц."
+        ),
+        'quantity = TypedField[int](models.PositiveIntegerField())\nquantity.set_attributes_from_name("quantity")\nquantity.clean("0042", None)\nquantity.db_check(connection)',
+    ),
+    scenario(
+        "auto_plan",
+        gettext_lazy("Автоматический план .auto()"),
+        "performance",
+        gettext_lazy("Проверим выбор полей и загрузку товара с категорией одним запросом."),
+        'qs = Product.objects.using("default").filter(pk=product.pk)\nrow = qs.auto().get()\njoined = qs.only("name", "created_at").select_related("category").auto().get()',
+    ),
+    scenario(
+        "routing",
+        gettext_lazy("Выбор БД и AsyncNovaManager"),
+        "infrastructure",
+        gettext_lazy(
+            "Проверим маршрут записи объекта с реплики и чтение из основной БД без подключения к реплике."
+        ),
+        'manager = AsyncNovaManager()\nmanager.model = Product\nqs = manager.db_manager("default").get_queryset().filter(pk=product.pk)\nrows = await qs.aauto().alist()',
+        mode="experimental",
+    ),
+    scenario(
+        "safe_cache",
+        gettext_lazy("Безопасный кэш"),
+        "consistency",
+        gettext_lazy(
+            "Проверим формат Redis и Memcached и очистку одного пространства ключей на локальном хранилище."
+        ),
+        'store = LocalStore()\ncache = MemcachedCacheBackend(client=store, generation_writer=store)\ncache.set("price", Decimal("19.50"))\ncache.clear()\nassert cache.get("price") is None',
+    ),
+    scenario(
+        "task_limits",
+        gettext_lazy("Лимиты и срок хранения задач"),
+        "execution",
+        gettext_lazy(
+            "Заполним очередь, проверим отказ при перегрузке и дождёмся удаления результата по TTL."
+        ),
+        "engine = NovaTaskEngine(max_pending=1, max_results=1, result_ttl=0.05)\nawait engine.start()\njob = engine.submit(work)\nawait engine.stop()\nawait asyncio.sleep(0.06)\nassert engine.get_status(job) is None",
     ),
 ]
 SCENARIO_MAP = {s["id"]: s for s in SCENARIOS}

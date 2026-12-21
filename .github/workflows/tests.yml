@@ -91,7 +91,7 @@ jobs:
             -e NOVA_DEMO_REDIS_URL=redis://127.0.0.1:56379/0 \
             -e NOVA_DEMO_MEMCACHED_SERVER=127.0.0.1:51211 \
             -e PORT=58000 nova-demo:railway-full
-      - name: Check all 19 scenarios through HTTPS proxy simulation
+      - name: Check all 25 scenarios through HTTPS proxy simulation
         run: python deploy/check_http.py http://127.0.0.1:58000 --require-services
       - if: always()
         name: Container logs and cleanup

@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12, <3.15"
 
 [[package]]
@@ -106,7 +106,7 @@ wheels = [
 
 [[package]]
 name = "django-nova"
-version = "0.6.3"
+version = "0.7.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cachetools" },
@@ -116,9 +116,9 @@ dependencies = [
     { name = "structlog" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5a/02/bdfca5b5d32a86e791d0d7c5bcd96b5cdbfffe5052ac992a6d6dbdf16f2e/django_nova-0.6.3.tar.gz", hash = "sha256:81517bc0da31db5f55d007c7a8e8ada2709d96889edf643b905d13d0793f8ffa", size = 69523, upload-time = "2026-09-21T03:47:22.235Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/df/4b/2cf143e09e7425764ec18dd7c2730c1d6e2762d853c4d01e195434c03c97/django_nova-0.7.2.tar.gz", hash = "sha256:ae2aed80a60c019d18621160345cf14866d464332d86987a7dd5ad14892eca48", size = 100922, upload-time = "2026-12-21T17:22:44.542Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/69/58/4169c78c1f6567d8980fac4b8beac47c2c7604aac21d10bdfc051be5f77a/django_nova-0.6.3-py3-none-any.whl", hash = "sha256:d9b17c37bc1fa4f621613d3de80df50d3af87826f3542c3f0935869d479031a6", size = 105291, upload-time = "2026-09-21T03:47:20.878Z" },
+    { url = "https://files.pythonhosted.org/packages/23/ad/4cdfa2e0470715405a0d4438e342f278f1489611310abcaf9e0b35650c2e/django_nova-0.7.2-py3-none-any.whl", hash = "sha256:b86cf63ae6ba09aaa146df44931d11051f47970054799b18b838e5b4fed2b8d1", size = 140341, upload-time = "2026-12-21T17:22:43.245Z" },
 ]
 
 [[package]]
@@ -355,6 +355,10 @@ adapters = [
 ]
 
 [package.dev-dependencies]
+demo-tests = [
+    { name = "pytest" },
+    { name = "pytest-django" },
+]
 dev = [
     { name = "django-stubs" },
     { name = "djangorestframework-stubs" },
@@ -367,7 +371,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=5.2.17,<5.3" },
-    { name = "django-nova", specifier = "==0.6.3" },
+    { name = "django-nova", specifier = "==0.7.2" },
     { name = "djangorestframework", specifier = ">=3.18.1,<4" },
     { name = "drf-spectacular", specifier = ">=0.30.0,<1" },
     { name = "fastapi", marker = "extra == 'adapters'", specifier = ">=0.115,<1" },
@@ -384,6 +388,10 @@ requires-dist = [
 provides-extras = ["adapters"]
 
 [package.metadata.requires-dev]
+demo-tests = [
+    { name = "pytest", specifier = ">=8,<10" },
+    { name = "pytest-django", specifier = ">=4.9,<5" },
+]
 dev = [
     { name = "django-stubs", specifier = ">=5.2,<5.3" },
     { name = "djangorestframework-stubs", specifier = ">=3.16,<4" },

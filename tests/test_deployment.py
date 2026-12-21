@@ -36,7 +36,7 @@ def production_env(tmp_path):
     env = {
         key: value
         for key, value in os.environ.items()
-        if not key.startswith(("DJANGO_", "NOVA_DEMO_", "RAILWAY_", "PG"))
+        if not key.startswith(("DEMO_ALLOW_TEST_RUN", "DJANGO_", "NOVA_DEMO_", "RAILWAY_", "PG"))
     }
     env.update(
         DJANGO_SETTINGS_MODULE="config.railway_settings",

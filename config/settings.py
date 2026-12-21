@@ -105,6 +105,9 @@ CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_AGE = 86400
 NOVA_DEMO_REDIS_URL = os.getenv("NOVA_DEMO_REDIS_URL", "")
 NOVA_DEMO_MEMCACHED_SERVER = os.getenv("NOVA_DEMO_MEMCACHED_SERVER", "")
+NOVA_REDIS_SOCKET_TIMEOUT = 2.0
+NOVA_REDIS_SOCKET_CONNECT_TIMEOUT = 1.0
+DEMO_ALLOW_TEST_RUN = os.getenv("DEMO_ALLOW_TEST_RUN", "").strip().lower() == "true"
 NOVA_DEMO_ALLOW_RUNS = os.getenv("NOVA_DEMO_ALLOW_RUNS", "1") == "1"
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -116,5 +119,5 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "Nova Demo API",
     "VERSION": "0.2.1",
-    "DESCRIPTION": "Session-isolated catalog powered by Django Nova 0.6.3. Visit / first to seed your workspace.",
+    "DESCRIPTION": "Session-isolated catalog powered by Django Nova. Visit / first to seed your workspace.",
 }

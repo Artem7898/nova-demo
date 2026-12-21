@@ -14,7 +14,7 @@
     const response = await fetch(url, {...options, headers: {'X-CSRFToken': csrf(), 'Content-Type':'application/json', ...options.headers}});
     const type = response.headers.get('content-type') || '';
     const data = type.includes('application/json') ? await response.json() : {detail: format(gettext('HTTP {status}: сервер вернул неожиданный ответ.'), {status: response.status})};
-    if (!response.ok) { const error = new Error(data.detail || JSON.stringify(data, null, 2)); error.data = data; throw error; }
+    if (!response.ok) { const error = new Error(data.detail || JSON.stringify(data, null, 2)); error.status = response.status; error.data = data; throw error; }
     return data;
   }
   async function copy(value) { try { await navigator.clipboard.writeText(value); toast(gettext('Скопировано')); } catch { toast(gettext('Браузер не разрешил копирование. Выделите текст вручную.')); } }
@@ -97,9 +97,109 @@
     $('#scenario-search').addEventListener('input',list);
     $$('.filter').forEach(n=>n.addEventListener('click',()=>{group=n.dataset.group;$$('.filter').forEach(t=>t.classList.toggle('active',t===n));list();}));
     $('.copy-output').addEventListener('click',()=>{const active=$('.output-tab.active').dataset.tab;copy(active==='code'?$('#code-output').textContent:JSON.stringify(results.get(selected.id)||{},null,2));});
-    $('#export-results').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({nova_version:health?.version,exported_at:new Date().toISOString(),results:[...results.values()]},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='nova-demo-results.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-    document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();runCurrent();}if(e.key==='/'&&!e.target.matches('input,textarea')){e.preventDefault();$('#scenario-search').focus();}});
+    $('#export-results').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),results:[...results.values()]},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='nova-demo-results.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+    document.addEventListener('keydown',e=>{if($('#pytest-dialog')?.open)return;if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();runCurrent();}if(e.key==='/'&&!e.target.matches('input,textarea')){e.preventDefault();$('#scenario-search').focus();}});
     select(selected);
+  }
+  if ($('#pytest-dialog')) {
+    const dialog = $('#pytest-dialog');
+    const status = $('#pytest-status');
+    const duration = $('#pytest-duration');
+    const output = $('#pytest-output');
+    const failures = $('#pytest-failures');
+    const copyButton = $('#pytest-copy');
+    const copyStatus = $('#pytest-copy-status');
+    const again = $('#pytest-again');
+    const seconds = new Intl.NumberFormat(document.documentElement.lang, {
+      style: 'unit', unit: 'second', minimumFractionDigits: 2, maximumFractionDigits: 2
+    });
+    let running = false;
+    let unread = false;
+    function render(result) {
+      const pending = result.status === 'running';
+      const passed = result.status === 'passed';
+      status.className = 'status-chip ' + (pending ? 'running' : passed ? 'success' : 'failed');
+      status.textContent = pending ? gettext('Выполняется') : passed ? gettext('Пройдено') :
+        result.status === 'timeout' ? gettext('Время ожидания истекло') : gettext('Ошибка');
+      duration.textContent = result.duration == null ? '—' : seconds.format(result.duration);
+      for (const name of ['passed', 'failed', 'skipped', 'errors']) {
+        $('#pytest-' + name).textContent = result[name] ?? '—';
+      }
+      failures.replaceChildren();
+      for (const failure of result.failures || []) {
+        const item = document.createElement('li');
+        const name = document.createElement('strong');
+        name.textContent = failure.name;
+        item.append(name, '\n', failure.reason);
+        failures.append(item);
+      }
+      $('#pytest-problems').hidden = !failures.children.length;
+      output.setAttribute('aria-busy', String(pending));
+      output.textContent = pending ? gettext('Выполняется…') : result.output || status.textContent;
+      output.scrollTop = 0;
+      $('#pytest-truncated').hidden = !result.truncated;
+      copyButton.disabled = !result.output;
+      copyStatus.textContent = '';
+      again.disabled = pending;
+    }
+    async function runTests() {
+      if (running) return;
+      running = true;
+      render({status: 'running'});
+      const controller = new AbortController();
+      const deadline = setTimeout(() => controller.abort(), 90000);
+      const start = performance.now();
+      const clock = setInterval(() => {
+        duration.textContent = seconds.format((performance.now() - start) / 1000);
+      }, 250);
+      try {
+        const options = {signal: controller.signal, cache: 'no-store'};
+        let result = await request('/lab/api/pytest/', {...options, method: 'POST'});
+        const url = '/lab/api/pytest/' + encodeURIComponent(result.id) + '/';
+        while (result.status === 'running') {
+          await new Promise(resolve => setTimeout(resolve, 800));
+          result = await request(url, options);
+        }
+        render(result);
+      } catch (error) {
+        const messages = {
+          403: gettext('Запуск тестов запрещён.'),
+          409: gettext('Тесты уже запущены. Попробуйте позже.'),
+          429: gettext('Слишком много запусков. Повторите через минуту.')
+        };
+        render({
+          status: controller.signal.aborted ? 'timeout' : 'error',
+          output: messages[error.status] || gettext('Не удалось получить результат тестов.')
+        });
+      } finally {
+        clearInterval(clock);
+        clearTimeout(deadline);
+        running = false;
+        unread = !dialog.open;
+      }
+    }
+    $('#run-pytest').addEventListener('click', () => {
+      dialog.showModal();
+      // Dismissing the dialog leaves the server job running. Keep its first unread result.
+      if (!unread) runTests();
+      unread = false;
+    });
+    $('#pytest-close').addEventListener('click', () => dialog.close());
+    again.addEventListener('click', () => {
+      $('#pytest-close').focus();
+      dialog.scrollTop = 0;
+      runTests();
+    });
+    copyButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(output.textContent);
+        copyStatus.textContent = gettext('Скопировано');
+      } catch {
+        copyStatus.textContent = gettext('Браузер не разрешил копирование. Выделите текст вручную.');
+        output.focus();
+        window.getSelection().selectAllChildren(output);
+      }
+    });
   }
   if ($('#product-dialog')) {
     const dialog=$('#product-dialog');const form=$('#product-form');
