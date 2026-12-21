@@ -37,6 +37,8 @@ def test_pages_and_api_do_not_publish_the_package_release(visitor, language):
         response = visitor.get(url)
         assert response.status_code == 200, url
         content = response.content.decode()
+        if url == "/catalog/":
+            assert content.count(f'href="/products/{pk}/"') == 2
         assert "nova_version" not in content
         assert not PACKAGE_VERSION.search(unescape(re.sub("<[^>]+>", " ", content))), url
         assert not PACKAGE_VERSION.search(content), url
