@@ -1267,8 +1267,8 @@ msgstr "Five products."
 msgid "Сколько запросов?"
 msgstr "How many queries?"
 
-msgid "Загрузите товары, категории и теги двумя способами. Сравните число SQL-запросов в Django ORM с планом Nova и без него."
-msgstr "Load products, categories and tags two ways. Compare Django ORM query counts with and without the Nova plan."
+msgid "Сравните число SQL-запросов при загрузке товаров, категорий и тегов в Django ORM с планом Nova и без него."
+msgstr "Compare Django ORM query counts when loading products, categories and tags with and without the Nova plan."
 
 msgid "Сравнить SQL"
 msgstr "Compare SQL"
@@ -1341,3 +1341,18 @@ msgstr "Copy code"
 
 msgid "Схема преобразует строку «149» в целое число. Для «oops» Nova вернёт код ошибки int_parsing в поле price."
 msgstr "The schema converts the string “149” to an integer. For “oops”, Nova returns the error code int_parsing for the price field."
+
+msgid "Сценарии"
+msgstr "Scenarios"
+
+msgid "Пройдено"
+msgstr "Passed"
+
+msgid "База данных"
+msgstr "Database"
+
+msgid "Сервисы кэша"
+msgstr "Cache services"
+
+msgid "Рабочее пространство"
+msgstr "Workspace"
